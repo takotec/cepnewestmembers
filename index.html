@@ -1,0 +1,178 @@
+
+
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+      /* Force the background to be invisible */
+html, body {
+    background: transparent !important;
+    background-color: transparent !important;
+    margin: 0;
+    padding: 0;
+    overflow: hidden; /* Prevents scrollbars from adding white lines */
+}
+        body { margin: 0; background: transparent; font-family: "Helvetica", Arial, sans-serif; }
+        .vortex-card {
+          width: 190px;
+          max-width: 300px;
+          height: 240px;
+          background: rgba(0,0,0,1);
+          color: #ffffff;
+          border-radius: 18px;
+          padding: 12px;
+          border: 1px solid rgba(255, 255, 0, 0.3);
+          border-top: 2px solid rgba(255, 255, 0, 0.75);
+          box-sizing: border-box; /* Ensures padding doesn't push width over 202px */
+        }
+        
+        #list { 
+            margin-top: 10px; 
+            display: flex;
+            flex-direction: column;
+        }
+
+        .member-box {
+            display: flex;
+            align-items: center;
+            background: #000000;
+            border-radius: 10px;
+            padding: 8px;
+            margin-bottom: 8px;
+            border: 1px solid rgba(255, 255, 0, 0.3);
+            height: 54px; 
+            box-sizing: border-box;
+            cursor: pointer;
+            transition: transform 0.4s ease, border-color 0.4s ease;
+            box-shadow: 0 0 15px rgba(204, 204, 0, 0.4)
+        }
+        
+        .member-box:hover {
+            transform: scale(1.05);
+            border-color: rgba(255, 255, 0, 0.75);
+            box-shadow: 0 0 25px rgba(204, 204, 0, 0.9);
+        }
+
+        .avatar {
+            width: 36px; 
+            height: 36px;
+            border-radius: 4px;
+            margin-right: 12px;
+            background: #111; 
+            object-fit: cover;
+        }
+
+        .info-container {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            font-family: "Helvetica", Arial, sans-serif;
+            transition: transform 0.4s ease;
+            transform-origin: left center;
+        }
+      
+        .name { 
+            color: #ffff00; 
+            text-decoration: none; 
+            font-weight: bold; 
+            font-size: 12px; 
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .time-ago { 
+            color: #ffffff; 
+            font-size: 10px; /* Slightly smaller to distinguish from name */
+            margin-top: 2px;
+        }
+
+        .loading-text {
+            color: #ffffff;
+            font-size: 12px;
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .header-text {
+            color: #ffffff; 
+            text-align: left; 
+            font-size: 16px; 
+            font-weight: bold;
+            font-family: "Helvetica", Arial, sans-serif; 
+            margin-top: 3px;
+            margin-bottom: 5px;
+            margin-left: 10px;
+            letter-spacing: 0.5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="vortex-card">
+        <div class="header-section">
+            <p class="header-text">Welcome...</p>
+        </div>
+        
+        <div id="list"><div class="loading-text">Loading...</div></div>
+    </div>
+
+    <script>
+        function timeAgo(date) {
+            const seconds = Math.floor((new Date() - date) / 1000);
+            let interval = Math.floor(seconds / 31536000);
+            if (interval >= 1) return interval + "y ago";
+            interval = Math.floor(seconds / 2592000);
+            if (interval >= 1) return interval + "mo ago";
+            interval = Math.floor(seconds / 86400);
+            if (interval >= 1) return interval + "d ago";
+            interval = Math.floor(seconds / 3600);
+            if (interval >= 1) return interval + "h ago";
+            interval = Math.floor(seconds / 60);
+            if (interval >= 1) return interval + "m ago";
+            return "Just now";
+        }
+
+        async function load() {
+            const list = document.getElementById('list');
+            const headers = { 'User-Agent': 'CepSidebar/1.4' };
+            const defaultPawn = 'https://www.chess.com/bundles/web/images/user-image.007dad08.svg';
+
+            try {
+                const r = await fetch('https://api.chess.com/pub/club/chess-elite-players/members', { headers });
+                const d = await r.json();
+                
+                // Combine weekly and monthly, filter out duplicates, sort by join date
+                const allMembers = [...(d.weekly || []), ...(d.monthly || [])];
+                const top3 = allMembers
+                    .sort((a, b) => b.joined - a.joined)
+                    .slice(0, 3);
+
+                list.innerHTML = '';
+                for (const m of top3) {
+                    try {
+                        const pR = await fetch(`https://api.chess.com/pub/player/${m.username}`, { headers });
+                        const pData = await pR.json();
+                        
+                        let avatarUrl = (pData.avatar && pData.avatar !== "") ? pData.avatar : defaultPawn;
+                        const joinedDate = new Date(m.joined * 1000);
+
+                        list.innerHTML += `
+                            <a href="https://www.chess.com/member/${m.username}" target="_blank" style="text-decoration: none; color: inherit;">
+                                <div class="member-box">
+                                    <img src="${avatarUrl}" class="avatar" onerror="this.src='${defaultPawn}'">
+                                    <div class="info-container">
+                                        <span class="name">${m.username}</span>
+                                        <span class="time-ago">${timeAgo(joinedDate)}</span>
+                                    </div>
+                                </div>
+                            </a>`;
+                    } catch (err) { console.error(err); }
+                }
+            } catch (e) {
+                list.innerHTML = "<div class='loading-text'> CEP is quiet...</div>";
+            }
+        }
+        load();
+    </script>
+</body>
+</html>
